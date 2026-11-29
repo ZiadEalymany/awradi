@@ -24,6 +24,13 @@ jobs:
           test -x "$SDKMANAGER"
           "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
       - run: npm install
+      - name: Bundle Arabic font locally
+        run: |
+          npm install --no-save @fontsource/noto-sans-arabic@5
+          mkdir -p www/fonts
+          cp node_modules/@fontsource/noto-sans-arabic/files/noto-sans-arabic-arabic-400-normal.woff2 www/fonts/arabic.woff2
+          cp node_modules/@fontsource/noto-sans-arabic/files/noto-sans-arabic-arabic-700-normal.woff2 www/fonts/arabic-bold.woff2
+          cp node_modules/@fontsource/noto-sans-arabic/LICENSE www/fonts/LICENSE
       - run: npm run check
       - run: node scripts/assets.cjs
       - run: npx cap add android
