@@ -966,53 +966,28 @@
     showExactStatus();
   };
 
-  async function ensureExactPermission(plugin) {
-    const p = await plugin.checkPermissions();
-    const result = p.display === 'granted' ? p : await plugin.requestPermissions();
-    if(result.display !== 'granted') { showToast('يرجى السماح بالإشعارات من إعدادات الهاتف'); return false; }
-    const exact = await plugin.checkExactNotificationSetting();
-    if(exact.exact_alarm !== 'granted') {
-      showToast('فعّل السماح بالمنبهات والتذكيرات ثم أعد المحاولة');
-      await plugin.changeExactNotificationSetting();
-      return (await plugin.checkExactNotificationSetting()).exact_alarm === 'granted';
-    }
-    return true;
-  }
+  function reminderPlugin(){return window.Capacitor?.Plugins?.AwradiReminder;}
   async function enableBrowserNotification() {
-    const time = document.getElementById('reminder-time').value;
-    if (!/^\d{2}:\d{2}$/.test(time)) return;
-    const plugin = window.Capacitor?.Plugins?.LocalNotifications;
-    if (!plugin) { showToast('الإشعارات متاحة داخل تطبيق أندرويد'); return; }
+    const time=document.getElementById('reminder-time').value;
+    if(!/^\d{2}:\d{2}$/.test(time)) return;
+    const p=reminderPlugin(); if(!p){showToast('التذكيرات متاحة داخل تطبيق أندرويد');return;}
     try {
-      if (!(await ensureExactPermission(plugin))) return;
-      const [hour, minute] = time.split(':').map(Number);
-      await plugin.cancel({notifications:[{id:1}]});
-      await plugin.schedule({notifications:[{id:1,title:'أورادي اليومية 🌿',body:'حان موعد أورادك اليومية',schedule:{on:{hour,minute},allowWhileIdle:true}}]});
-      state.reminderTime = time; saveState(); closeModal('notif-modal');
-      showToast('تم ضبط التذكير اليومي');
-    } catch(e) { showToast('تعذر ضبط التذكير، راجع إعدادات الهاتف'); }
+      const [hour,minute]=time.split(':').map(Number);
+      const result=await p.schedule({hour,minute});
+      if(!result.scheduled){showToast('اسمح بالإشعارات والمنبهات الدقيقة ثم اضغط حفظ مرة أخرى');return;}
+      state.reminderTime=time;saveState();closeModal('notif-modal');showToast('تم ضبط التذكير اليومي'); 
+    }catch(e){showToast('تعذر ضبط التذكير: '+(e.message||''));}
   }
-  async function testReminder() {
-    const plugin = window.Capacitor?.Plugins?.LocalNotifications;
-    if (!plugin) { showToast('الإشعارات متاحة داخل تطبيق أندرويد'); return; }
-    try {
-      if (!(await ensureExactPermission(plugin))) return;
-      await plugin.cancel({notifications:[{id:2}]});
-      await plugin.schedule({notifications:[{id:2,title:'أورادي - إشعار تجريبي',body:'تم إرسال التذكير التجريبي',schedule:{at:new Date(Date.now()+10000),allowWhileIdle:true}}]});
-      showToast('تم جدولة إشعار تجريبي بعد 10 ثوانٍ');
-    } catch(e) { showToast('تعذر جدولة الإشعار التجريبي'); }
+  async function testReminder(){
+    const p=reminderPlugin();if(!p)return;
+    try{const r=await p.test();showToast(r.scheduled?'تم جدولة إشعار بعد 10 ثوانٍ':'فعّل الصلاحيات ثم أعد الاختبار');}catch(e){showToast('تعذر جدولة الاختبار');}
   }
-  async function showExactStatus() {
-    const el=document.getElementById('exact-status');
-    if(!el) return;
-    try { const p=await window.Capacitor.Plugins.LocalNotifications.checkExactNotificationSetting();
-      el.textContent=p.exact_alarm==='granted'?'التذكيرات الدقيقة مفعلة':'فعّل المنبهات والتذكيرات الدقيقة لتقليل تأخير الإشعارات.';
-    } catch(e) {el.textContent='تحقق من صلاحيات الإشعارات في إعدادات الهاتف.';}
+  async function showExactStatus(){
+    const el=document.getElementById('exact-status');if(!el)return;
+    try{const r=await reminderPlugin().status();el.textContent=(!r.notifications?'الإشعارات غير مسموحة. ': '')+(!r.exact?'المنبهات الدقيقة غير مسموحة. ': '')+(r.enabled?'التذكير اليومي مفعّل. ':'التذكير اليومي غير مفعّل. ')+(r.nextAt?'الموعد القادم: '+new Date(r.nextAt).toLocaleString('ar-EG'):'');}catch(e){el.textContent='تحقق من صلاحيات الهاتف';}
   }
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden) showExactStatus();});
-  async function disableReminder() {
-    try { await window.Capacitor.Plugins.LocalNotifications.cancel({notifications:[{id:1}]}); closeModal('notif-modal'); showToast('تم إيقاف التذكير'); } catch(e) { showToast('تعذر إيقاف التذكير'); }
-  }
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)showExactStatus();});
+  async function disableReminder(){try{await reminderPlugin().cancel();closeModal('notif-modal');showToast('تم إيقاف التذكير');}catch(e){showToast('تعذر إيقاف التذكير');}}
   function refreshDay() {
     if(state.lastDate !== new Date().toDateString()) {
       checkNewDay();

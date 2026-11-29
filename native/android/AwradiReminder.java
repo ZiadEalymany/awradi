@@ -1,0 +1,31 @@
+package com.awradi.app;
+import android.Manifest;
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import com.getcapacitor.*;
+import com.getcapacitor.annotation.*;
+@CapacitorPlugin(name="AwradiReminder", permissions={@Permission(alias="notify",strings={Manifest.permission.POST_NOTIFICATIONS})})
+public class AwradiReminder extends Plugin {
+ private boolean ready(PluginCall c) {
+  if(Build.VERSION.SDK_INT>=33 && getPermissionState("notify")!=PermissionState.GRANTED){requestPermissionForAlias("notify",c,"permissionResult");return false;}
+  if(!ReminderReceiver.exact(getContext())){
+   try{getActivity().startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getContext().getPackageName())));}catch(Exception e){}
+   JSObject o=new JSObject();o.put("scheduled",false);c.resolve(o);return false;
+  }
+  if(!getContext().getSystemService(NotificationManager.class).areNotificationsEnabled()){JSObject o=new JSObject();o.put("scheduled",false);c.resolve(o);return false;}
+  return true;
+ }
+ @PermissionCallback private void permissionResult(PluginCall c){if(getPermissionState("notify")==PermissionState.GRANTED){if("test".equals(c.getMethodName()))test(c);else schedule(c);}else{JSObject o=new JSObject();o.put("scheduled",false);c.resolve(o);}}
+ @PluginMethod public void schedule(PluginCall c){
+  Integer h=c.getInt("hour"),m=c.getInt("minute");if(h==null||m==null||h<0||h>23||m<0||m>59){c.reject("Invalid time");return;}
+  if(!ready(c))return;
+  try{Context x=getContext();ReminderReceiver.prefs(x).edit().putBoolean("enabled",true).putInt("hour",h).putInt("minute",m).apply();ReminderReceiver.scheduleNext(x);JSObject o=new JSObject();o.put("scheduled",true);c.resolve(o);}catch(Exception e){c.reject(e.getMessage());}
+ }
+ @PluginMethod public void test(PluginCall c){if(!ready(c))return;try{ReminderReceiver.set(getContext(),2,System.currentTimeMillis()+10000);JSObject o=new JSObject();o.put("scheduled",true);c.resolve(o);}catch(Exception e){c.reject(e.getMessage());}}
+ @PluginMethod public void cancel(PluginCall c){Context x=getContext();ReminderReceiver.prefs(x).edit().putBoolean("enabled",false).remove("next").apply();ReminderReceiver.cancel(x,1);c.resolve();}
+ @PluginMethod public void status(PluginCall c){Context x=getContext();JSObject o=new JSObject();o.put("exact",ReminderReceiver.exact(x));o.put("notifications",x.getSystemService(NotificationManager.class).areNotificationsEnabled());o.put("enabled",ReminderReceiver.prefs(x).getBoolean("enabled",false));o.put("nextAt",ReminderReceiver.prefs(x).getLong("next",0));c.resolve(o);}
+}

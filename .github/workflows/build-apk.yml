@@ -34,18 +34,7 @@ jobs:
       - run: npm run check
       - run: node scripts/assets.cjs
       - run: npx cap add android
-      - name: Enable exact Android alarms
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path('android/app/src/main/AndroidManifest.xml')
-          s = p.read_text()
-          permission = '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />'
-          if 'android.permission.SCHEDULE_EXACT_ALARM' not in s:
-              s = s.replace('</manifest>', '    ' + permission + '\n</manifest>')
-              p.write_text(s)
-          assert 'android.permission.SCHEDULE_EXACT_ALARM' in p.read_text()
-          PY
+      - run: python3 scripts/native.py
       - run: npx capacitor-assets generate --android --assetPath assets --iconBackgroundColor '#0d9488' --splashBackgroundColor '#0d9488'
       - run: npx cap sync android
       - name: Build APK
