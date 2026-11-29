@@ -549,7 +549,37 @@
     .toast.show {
       transform: translateX(-50%) translateY(0);
     }
-  input { user-select: text; } .app-container { padding-top: max(16px, env(safe-area-inset-top)); } .fab { bottom: calc(22px + env(safe-area-inset-bottom)); } </style>
+  input { user-select: text; } .app-container { padding-top: max(16px, env(safe-area-inset-top)); } .fab { bottom: calc(22px + env(safe-area-inset-bottom)); } 
+    /* Decorative layers must never intercept taps. */
+    .header { isolation: isolate; }
+    .header::after { pointer-events: none; z-index: 0; }
+    .header-top, .stats-row { position: relative; z-index: 1; }
+    .header-actions { flex-shrink: 0; position: relative; z-index: 2; }
+    .icon-btn { width: 44px; height: 44px; touch-action: manipulation; }
+    .app-title { min-width: 0; }
+    .app-logo { flex-shrink: 0; }
+    .app-title h1 { font-size: clamp(1.05rem, 4.6vw, 1.35rem); line-height: 1.5; }
+    .toast { pointer-events: none; }
+    body { font-family: 'Awradi Arabic', 'Noto Sans Arabic', Tahoma, Arial, sans-serif; }
+    .wird-card { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; grid-template-areas: "check info info" "check count actions"; gap: 8px 10px; align-items: center; padding: 12px; }
+    .checkbox-wrapper { grid-area: check; }
+    .wird-info { grid-area: info; min-width: 0; }
+    .wird-title { line-height: 1.7; overflow-wrap: anywhere; word-break: normal; }
+    .wird-subtitle { line-height: 1.5; }
+    .counter-pill { grid-area: count; justify-self: start; direction: ltr; white-space: nowrap; min-width: 0; padding-inline: 8px; }
+    .card-actions { grid-area: actions; justify-self: end; }
+    .mini-btn { width: 36px; height: 36px; touch-action: manipulation; }
+    @media (max-width: 350px) {
+      .header { padding: 12px; }
+      .header-actions { gap: 4px; }
+      .app-title { gap: 5px; }
+      .app-logo { width: 32px; height: 32px; }
+      .wird-card { gap: 6px; padding: 8px; }
+      .mini-btn { width: 32px; height: 36px; }
+    }
+    @font-face { font-family: 'Awradi Arabic'; src: url('fonts/arabic.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+    @font-face { font-family: 'Awradi Arabic'; src: url('fonts/arabic-bold.woff2') format('woff2'); font-weight: 600 900; font-style: normal; font-display: swap; }
+</style>
 </head>
 <body>
 
@@ -617,9 +647,9 @@
     <input type="hidden" id="edit-id" />
     <div class="form-group">
       <label>اسم الورد أو الذكر</label>
-      <input type="text" id="wird-name" class="form-control" placeholder="مثال: الصلاة على النبي ﷺ" />
+      <input type="text" id="wird-name" class="form-control" placeholder="مثال: الصلاة على النبي صلى الله عليه وسلم" />
       <div class="preset-chips">
-        <button type="button" class="chip" onclick="fillPreset('الصلاة على النبي ﷺ', 100)">الصلاة على النبي (100)</button>
+        <button type="button" class="chip" onclick="fillPreset('الصلاة على النبي صلى الله عليه وسلم', 100)">الصلاة على النبي (100)</button>
         <button type="button" class="chip" onclick="fillPreset('استغفر الله العظيم', 100)">استغفار (100)</button>
         <button type="button" class="chip" onclick="fillPreset('سبحان الله وبحمده', 100)">تسبيح (100)</button>
         <button type="button" class="chip" onclick="fillPreset('قراءة ورد القرآن', 1)">ورد قرآن (1)</button>
@@ -647,6 +677,7 @@
       <input type="time" id="reminder-time" class="form-control" value="08:00" />
     </div>
     <button class="btn-primary" onclick="enableBrowserNotification()">حفظ وتفعيل التذكير اليومي</button>
+    <button class="btn-secondary" onclick="testReminder()">اختبار الإشعار (بعد 10 ثوانٍ)</button>
     <button class="btn-secondary" onclick="disableReminder()">إيقاف التذكير</button>
   </div>
 </div>
@@ -654,7 +685,7 @@
 <script>
   // App State
   const defaultWirds = [
-    { id: 1, title: "الصلاة على النبي ﷺ", target: 100, count: 0 },
+    { id: 1, title: "الصلاة على النبي صلى الله عليه وسلم", target: 100, count: 0 },
     { id: 2, title: "استغفر الله العظيم وأتوب إليه", target: 100, count: 0 },
     { id: 3, title: "سبحان الله وبحمده، سبحان الله العظيم", target: 100, count: 0 },
     { id: 4, title: "قراءة ورد القرآن الكريم", target: 1, count: 0 },
@@ -670,6 +701,14 @@
     sound: true,
     reminderTime: "08:00"
   };
+
+  // Migrate legacy Arabic presentation ligature without losing saved progress.
+  let migratedTitles = false;
+  for (const wird of state.wirds) {
+    const normalized = wird.title.replace(/\uFDFA/g, 'صلى الله عليه وسلم').normalize('NFC');
+    if (normalized !== wird.title) { wird.title = normalized; migratedTitles = true; }
+  }
+  if (migratedTitles) saveState();
 
   // Daily Reset Logic
   function checkNewDay() {
@@ -850,7 +889,7 @@
   }
 
   function saveWird() {
-    const title = document.getElementById('wird-name').value.trim();
+    const title = document.getElementById('wird-name').value.trim().replace(/\uFDFA/g, 'صلى الله عليه وسلم').normalize('NFC');
     const target = Number(document.getElementById('wird-target').value);
     if (!Number.isInteger(target) || target < 1 || target > 10000) { showToast('أدخل عدداً صحيحاً من 1 إلى 10000'); return; }
     const editId = document.getElementById('edit-id').value;
@@ -909,6 +948,17 @@
       state.reminderTime = time; saveState(); closeModal('notif-modal');
       showToast('تم ضبط التذكير اليومي');
     } catch(e) { showToast('تعذر ضبط التذكير، راجع إعدادات الهاتف'); }
+  }
+  async function testReminder() {
+    const plugin = window.Capacitor?.Plugins?.LocalNotifications;
+    if (!plugin) { showToast('الإشعارات متاحة داخل تطبيق أندرويد'); return; }
+    try {
+      const p = await plugin.requestPermissions();
+      if (p.display !== 'granted') { showToast('يرجى السماح بالإشعارات من إعدادات الهاتف'); return; }
+      await plugin.cancel({notifications:[{id:2}]});
+      await plugin.schedule({notifications:[{id:2,title:'أورادي - إشعار تجريبي',body:'تم إرسال التذكير التجريبي',schedule:{at:new Date(Date.now()+10000),allowWhileIdle:true}}]});
+      showToast('تم جدولة إشعار تجريبي بعد 10 ثوانٍ');
+    } catch(e) { showToast('تعذر جدولة الإشعار التجريبي'); }
   }
   async function disableReminder() {
     try { await window.Capacitor.Plugins.LocalNotifications.cancel({notifications:[{id:1}]}); closeModal('notif-modal'); showToast('تم إيقاف التذكير'); } catch(e) { showToast('تعذر إيقاف التذكير'); }
