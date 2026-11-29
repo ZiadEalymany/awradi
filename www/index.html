@@ -591,6 +591,39 @@
     .counter-pill { justify-self:end; }
     @media(max-width:350px) { .bead-button { gap:3px; } .bead-button svg { width:46px;height:46px; } .card-actions .mini-btn {font-size:.75rem;} }
     .exact-note {font-size:.8rem;line-height:1.7;color:var(--text-muted);margin:8px 0;}
+
+    /* Appearance preferences: all content stays offline. */
+    :root { --primary-deep:#0f766e; --primary-ink:#0f766e; --primary-border:#99d6cc; --surface:#f1f5f9; --done-bg:#f0fdf4; --done-border:#86efac; --done-text:#166534; --danger-bg:#fef2f2; --danger-text:#b91c1c; }
+    :root[data-theme="dark"] { color-scheme:dark; --bg:#101722; --card:#1c2633; --text:#f1f5f9; --text-muted:#b4c0cf; --border:#394657; --surface:#2a3645; --done-bg:#16352e; --done-border:#32866b; --done-text:#a7f3d0; --danger-bg:#47252c; --danger-text:#fecaca; --shadow:0 4px 16px rgba(0,0,0,.24); }
+    .header,.fab { background:linear-gradient(135deg,var(--primary-deep),var(--primary)); box-shadow:0 8px 24px color-mix(in srgb,var(--primary) 28%,transparent); }
+    .header-top { flex-wrap:wrap; gap:8px; }
+    .header-actions { margin-inline-start:auto; }
+    .app-logo { background:#fff; }
+    .app-logo svg { stroke:var(--primary-deep); }
+    .app-logo svg rect { fill:var(--primary-bg); stroke:var(--primary-deep); }
+    .progress-bar-fill { background:var(--accent); }
+    .modal-sheet,.form-control { background:var(--card); color:var(--text); }
+    .close-btn,.btn-secondary,.chip,.mini-btn { background:var(--surface); color:var(--text); }
+    .mini-btn:hover,.chip:hover { background:var(--primary-bg); color:var(--primary-ink); }
+    .btn-primary { background:var(--primary-deep); color:#fff; }
+    .wird-card.completed { background:var(--done-bg); border-color:var(--done-border); }
+    .wird-card.completed .wird-title { color:var(--done-text); }
+    .checkbox-wrapper { background:var(--card); border-color:var(--text-muted); }
+    .wird-card.completed .checkbox-wrapper { background:#15803d; border-color:#15803d; color:#fff; }
+    .counter-pill,.bead-button { background:var(--primary-bg); color:var(--primary-ink); border-color:var(--primary-border); }
+    .wird-card.completed .counter-pill { background:var(--done-bg); border-color:var(--done-border); color:var(--done-text); }
+    .card-actions .mini-btn:last-child { background:var(--danger-bg); color:var(--danger-text); }
+    .bead-wheel circle { fill:var(--primary); } .bead-wheel circle:first-child { fill:var(--accent); }
+    .bead-button svg > circle:first-child { stroke:var(--primary-border); }
+    .bead-button svg > circle:nth-of-type(2) { fill:var(--primary-bg); }
+    .bead-button svg > path { stroke:var(--primary-ink); }
+    .appearance-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:8px 0 18px; }
+    .appearance-option { border:2px solid var(--border); background:var(--surface); color:var(--text); border-radius:12px; padding:12px 4px; font:inherit; font-size:.85rem; min-height:48px; cursor:pointer; }
+    .appearance-option[aria-pressed="true"] { border-color:var(--primary-ink); background:var(--primary-bg); color:var(--primary-ink); font-weight:700; }
+    .swatch { display:block; width:30px; height:30px; border-radius:50%; margin:0 auto 6px; border:1px solid var(--border); background:var(--swatch); }
+    .appearance-label { font-weight:700; margin:12px 0 6px; }
+    .appearance-hint { font-size:.8rem; color:var(--text-muted); line-height:1.7; }
+    .modal-sheet { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
 </style>
 </head>
 <body>
@@ -620,6 +653,7 @@
       <div class="header-actions">
         <button class="icon-btn" id="sound-toggle" title="الصوت">🔊</button>
         <button class="icon-btn" id="notif-btn" title="التنبيهات">🔔</button>
+        <button class="icon-btn" id="appearance-btn" title="المظهر والتخصيص" aria-label="المظهر والتخصيص">🎨</button>
 
       </div>
     </div>
@@ -647,6 +681,23 @@
   <button class="fab" id="open-add-modal">
     <span>➕</span> إضافة ورد جديد
   </button>
+</div>
+
+<div class="modal-backdrop" id="appearance-modal">
+  <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="appearance-title">
+    <div class="modal-header"><h2 id="appearance-title">المظهر والتخصيص</h2><button class="close-btn" onclick="closeModal('appearance-modal')" aria-label="إغلاق">✕</button></div>
+    <div class="appearance-label">وضع العرض</div>
+    <div class="appearance-options" id="mode-options">
+      <button class="appearance-option" data-mode="light">☀ فاتح</button>
+      <button class="appearance-option" data-mode="dark">☾ داكن</button>
+      <button class="appearance-option" data-mode="system">تلقائي</button>
+    </div>
+    <div class="appearance-label">لون التطبيق</div>
+    <div class="appearance-options" id="palette-options"></div>
+    <p class="appearance-hint">تظهر التغييرات فوراً، وتُحفظ على هاتفك تلقائياً.</p>
+    <button class="btn-secondary" id="reset-appearance">استعادة المظهر الأصلي</button>
+    <button class="btn-primary" onclick="closeModal('appearance-modal')">تم</button>
+  </div>
 </div>
 
 <!-- Add / Edit Modal -->
@@ -714,6 +765,40 @@
     sound: true,
     reminderTime: "08:00"
   };
+
+  const palettes = {
+    teal: {label:'فيروزي',main:'#0d9488',deep:'#0f766e',light:'#f0fdfa',ink:'#0f766e',border:'#99d6cc',dark:'#153b3a',darkInk:'#99f6e4',darkBorder:'#367e78',accent:'#fbbf24'},
+    emerald: {label:'أخضر',main:'#15803d',deep:'#166534',light:'#f0fdf4',ink:'#166534',border:'#86efac',dark:'#173a29',darkInk:'#bbf7d0',darkBorder:'#43895f',accent:'#fbbf24'},
+    blue: {label:'أزرق',main:'#2563eb',deep:'#1d4ed8',light:'#eff6ff',ink:'#1d4ed8',border:'#93c5fd',dark:'#1c3153',darkInk:'#bfdbfe',darkBorder:'#527caf',accent:'#fbbf24'},
+    purple: {label:'بنفسجي',main:'#7c3aed',deep:'#6d28d9',light:'#f5f3ff',ink:'#6d28d9',border:'#c4b5fd',dark:'#35274f',darkInk:'#ddd6fe',darkBorder:'#8264b4',accent:'#fbbf24'},
+    rose: {label:'وردي',main:'#be185d',deep:'#9d174d',light:'#fdf2f8',ink:'#9d174d',border:'#f9a8d4',dark:'#49233a',darkInk:'#fbcfe8',darkBorder:'#a75f85',accent:'#fbbf24'},
+    amber: {label:'ذهبي',main:'#a16207',deep:'#854d0e',light:'#fffbeb',ink:'#854d0e',border:'#fcd34d',dark:'#493719',darkInk:'#fde68a',darkBorder:'#a37e34',accent:'#fde68a'}
+  };
+  const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+  const appearance = state.appearance && typeof state.appearance==='object' ? state.appearance : {};
+  state.appearance = {mode:['light','dark','system'].includes(appearance.mode)?appearance.mode:'light',palette:Object.prototype.hasOwnProperty.call(palettes,appearance.palette)?appearance.palette:'teal'};
+  function applyAppearance(){
+    const root=document.documentElement, pref=state.appearance;
+    const dark=pref.mode==='dark'||(pref.mode==='system'&&systemDark.matches), p=palettes[pref.palette];
+    root.dataset.theme=dark?'dark':'light';
+    const vars={'--primary':p.main,'--primary-deep':p.deep,'--primary-light':p.main,'--primary-bg':dark?p.dark:p.light,'--primary-ink':dark?p.darkInk:p.ink,'--primary-border':dark?p.darkBorder:p.border,'--accent':p.accent};
+    Object.entries(vars).forEach(([k,v])=>root.style.setProperty(k,v));
+    document.querySelector('meta[name="theme-color"]').content=dark?'#101722':p.deep;
+    document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===pref.mode)));
+    document.querySelectorAll('[data-palette]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.palette===pref.palette)));
+  }
+  function setAppearance(mode,palette){state.appearance={mode,palette};saveState();applyAppearance();}
+  for(const [key,p] of Object.entries(palettes)){
+    const button=document.createElement('button');button.className='appearance-option';button.dataset.palette=key;
+    const swatch=document.createElement('span');swatch.className='swatch';swatch.style.setProperty('--swatch',p.main);
+    button.append(swatch,document.createTextNode(p.label));button.onclick=()=>setAppearance(state.appearance.mode,key);
+    document.getElementById('palette-options').append(button);
+  }
+  document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setAppearance(b.dataset.mode,state.appearance.palette));
+  document.getElementById('appearance-btn').onclick=()=>{applyAppearance();openModal('appearance-modal');};
+  document.getElementById('reset-appearance').onclick=()=>setAppearance('light','teal');
+  if(systemDark.addEventListener)systemDark.addEventListener('change',applyAppearance);else systemDark.addListener(applyAppearance);
+  applyAppearance();
 
   // Migrate legacy Arabic presentation ligature without losing saved progress.
   let migratedTitles = false;

@@ -14,6 +14,6 @@ s=s.replace('</application>','''<receiver android:name=".ReminderReceiver" andro
 m.write_text(s)
 g=Path('android/app/build.gradle')
 s=g.read_text()
-s=re.sub(r'versionCode\s+\d+', 'versionCode 100',s)
-s=re.sub(r'versionName\s+"[^"]+"','versionName "1.0.0"',s)
+s=re.sub(r'versionCode\s+\d+', 'versionCode 101',s)
+s=re.sub(r'versionName\s+"[^"]+"','versionName "1.0.1"',s)
 g.write_text(s)
