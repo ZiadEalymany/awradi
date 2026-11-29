@@ -1,0 +1,1 @@
+const sharp=require('sharp'); const fs=require('node:fs'); (async()=>{await sharp('assets/logo.svg').resize(512,512).png().toFile('www/icon-512.png');await sharp('assets/logo.svg').resize(1024,1024).png().toFile('assets/logo.png');})().catch(e=>{console.error(e);process.exit(1)});

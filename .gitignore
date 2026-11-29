@@ -1,0 +1,8 @@
+node_modules/
+android/
+www/icon-512.png
+assets/logo.png
+assets/icon-only.png
+assets/splash.png
+*.jks
+*.keystore
