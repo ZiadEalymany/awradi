@@ -45,18 +45,18 @@ public final class DhikrReminder {
   JSONArray a=d.getJSONArray("selected");int index=d.optString("order").equals("ordered")?Math.floorMod(p.getInt("index",0),a.length()):new Random().nextInt(a.length());if(id==3)p.edit().putInt("index",(index+1)%a.length()).apply();
   String word=WORDS[a.getInt(index)],sound=d.getString("sound");
   NotificationManager nm=c.getSystemService(NotificationManager.class);if(!nm.areNotificationsEnabled())return;
-  if(sound.equals("voice")&&canSpeak(c,nm)){notify(c,id,word,"silent");speak(c,id,word); }else notify(c,id,word,sound.equals("silent")?"silent":"tone");
+  if(sound.equals("voice"))notify(c,id,word,"voice");else notify(c,id,word,sound.equals("silent")?"silent":"tone");
  }catch(Exception ignored){}}
  static boolean canSpeak(Context c,NotificationManager nm){
   AudioManager a=c.getSystemService(AudioManager.class);
   return a.getRingerMode()==AudioManager.RINGER_MODE_NORMAL&&(Build.VERSION.SDK_INT<23||nm.getCurrentInterruptionFilter()==NotificationManager.INTERRUPTION_FILTER_ALL);
  }
  static void notify(Context c,int id,String word,String mode){
-  NotificationManager nm=c.getSystemService(NotificationManager.class);String channel="awradi_dhikr_"+mode+"_v1";boolean silent=mode.equals("silent");
-  if(Build.VERSION.SDK_INT>=26){NotificationChannel ch=new NotificationChannel(channel,silent?"أذكار - صامت":"أذكار - نغمة",silent?NotificationManager.IMPORTANCE_DEFAULT:NotificationManager.IMPORTANCE_HIGH);if(silent){ch.setSound(null,null);ch.enableVibration(false);}else{ch.setSound(Settings.System.DEFAULT_NOTIFICATION_URI,new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());ch.enableVibration(true);}nm.createNotificationChannel(ch);}
+  NotificationManager nm=c.getSystemService(NotificationManager.class);boolean silent=mode.equals("silent"); int idx=Arrays.asList(WORDS).indexOf(word); int res=mode.equals("voice")?c.getResources().getIdentifier("dhikr_"+idx,"raw",c.getPackageName()):0; android.net.Uri soundUri=res!=0?android.net.Uri.parse("android.resource://"+c.getPackageName()+"/raw/dhikr_"+idx):Settings.System.DEFAULT_NOTIFICATION_URI; String channel=res!=0?"awradi_recording_"+idx+"_v2":"awradi_dhikr_"+(silent?"silent":"tone")+"_v1";
+  if(Build.VERSION.SDK_INT>=26){NotificationChannel ch=new NotificationChannel(channel,silent?"أذكار - صامت":res!=0?"أذكار - "+word:"أذكار - نغمة",silent?NotificationManager.IMPORTANCE_DEFAULT:NotificationManager.IMPORTANCE_HIGH);if(silent){ch.setSound(null,null);ch.enableVibration(false);}else{ch.setSound(soundUri,new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());ch.enableVibration(true);}nm.createNotificationChannel(ch);}
   Intent launch=c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());PendingIntent open=PendingIntent.getActivity(c,0,launch,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,channel):new Notification.Builder(c);
-  b.setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle(id==4?"أورادي - اختبار الذكر":"أورادي - تذكير بالذكر").setContentText(word).setStyle(new Notification.BigTextStyle().bigText(word)).setContentIntent(open).setAutoCancel(true);if(Build.VERSION.SDK_INT<26)b.setDefaults(silent?0:Notification.DEFAULT_ALL);nm.notify(id,b.build());
+  b.setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle(id==4?"أورادي - اختبار الذكر":"أورادي - تذكير بالذكر").setContentText(word).setStyle(new Notification.BigTextStyle().bigText(word)).setContentIntent(open).setAutoCancel(true);if(Build.VERSION.SDK_INT<26){if(silent)b.setDefaults(0);else b.setSound(soundUri).setDefaults(Notification.DEFAULT_VIBRATE).setPriority(Notification.PRIORITY_HIGH);}nm.notify(id,b.build());
  }
  static void speak(Context c,int id,String word){
   Intent i=new Intent(c,DhikrVoiceService.class).putExtra("word",word).putExtra("id",id);

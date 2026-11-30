@@ -15,6 +15,6 @@ s=s.replace('</manifest>', '<queries><intent><action android:name="android.inten
 m.write_text(s)
 g=Path('android/app/build.gradle')
 s=g.read_text()
-s=re.sub(r'versionCode\s+\d+', 'versionCode 103',s)
-s=re.sub(r'versionName\s+"[^"]+"','versionName "1.1.1"',s)
+s=re.sub(r'versionCode\s+\d+', 'versionCode 104',s)
+s=re.sub(r'versionName\s+"[^"]+"','versionName "1.1.2"',s)
 g.write_text(s)

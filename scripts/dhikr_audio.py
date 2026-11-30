@@ -1,5 +1,5 @@
 """Bundle only full, exact matching recitations; never substitute a longer prayer."""
-import json, pathlib, urllib.request, unicodedata, subprocess, re
+import json, pathlib, urllib.request, unicodedata, subprocess, re, shutil
 ROOT=pathlib.Path("android/app/src/main/res/raw")
 ROOT.mkdir(parents=True,exist_ok=True)
 WORDS=["أستغفر الله العظيم","اللهم صل وسلم على نبينا محمد","سبحان الله وبحمده","الحمد لله","لا إله إلا الله","الله أكبر","لا حول ولا قوة إلا بالله"]
@@ -16,6 +16,8 @@ def fetch(url):
     with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Awradi Android build/1.1.1'}),timeout=30) as r: return r.read()
 def valid(p):
     return subprocess.run(['ffprobe','-v','error','-select_streams','a:0','-show_entries','stream=codec_name','-of','csv=p=0',str(p)],capture_output=True,text=True).stdout.strip()=='mp3'
+if not shutil.which('ffprobe'):
+    raise SystemExit('ffprobe is required; refusing to create an APK without audio validation')
 found={}
 try:
     data=json.loads(fetch('https://opendua.org/v0.0.4/catalogue.json'))
@@ -46,4 +48,9 @@ for i,w in enumerate(WORDS):
     else:
         print('::warning::No verified exact recording for '+w)
 # Preserve attribution inside the APK.
-print('Recorded audio available:',sum(1 for i in range(7) if (ROOT/('dhikr_%d.mp3'%i)).exists()),'/ 7')
+required = set(range(1,7))
+actual = {i for i in range(7) if (ROOT/('dhikr_%d.mp3'%i)).exists()}
+print('Recorded audio available:',len(actual),'/ 7')
+if not required <= actual:
+    raise SystemExit('Required recorded audio missing: '+str(sorted(required-actual)))
+
