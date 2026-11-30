@@ -748,7 +748,7 @@
 <div class="form-group"><label for="dhikr-order">طريقة الاختيار</label><select class="form-control" id="dhikr-order"><option value="random">عشوائي</option><option value="ordered">بالترتيب</option></select></div>
 <div class="form-group"><label for="dhikr-sound">طريقة التنبيه</label><select class="form-control" id="dhikr-sound"><option value="tone">نغمة وإشعار مكتوب</option><option value="voice">تسجيل الذكر بصوت رجل (دون إنترنت)</option><option value="silent">إشعار صامت</option></select><p class="exact-note">تُستخدم التسجيلات المطابقة المتاحة بصوت محمد جمعة من OpenDua (CC BY 4.0)، وفي حالة عدم توفر تسجيل مطابق يُستخدم صوت التنبيه العادي. الفترات القصيرة قد تتأخر في وضع توفير الطاقة.</p><p class="exact-note" dir="ltr">Recitation by Muhammad Jumah for OpenDua · https://opendua.org · CC BY 4.0: https://creativecommons.org/licenses/by/4.0/</p></div>
 <div class="form-group"><label class="dhikr-choice"><input type="checkbox" id="dhikr-quiet">ساعات الهدوء</label><div id="dhikr-quiet-times" class="dhikr-grid" style="margin-top:8px"><div><label>من</label><input class="form-control" type="time" id="dhikr-start"></div><div><label>إلى</label><input class="form-control" type="time" id="dhikr-end"></div></div></div>
-<p id="dhikr-status" class="exact-note" role="status"></p><button class="btn-primary" id="dhikr-save">حفظ الإعدادات</button><button class="btn-secondary" id="dhikr-test">اختبار التنبيه بعد 10 ثوانٍ</button>
+<p id="dhikr-status" class="exact-note" role="status"></p><p id="dhikr-health" class="exact-note" role="status"></p><button class="btn-secondary" id="dhikr-exact">إعدادات المنبهات الدقيقة</button><button class="btn-primary" id="dhikr-save">حفظ الإعدادات</button><button class="btn-secondary" id="dhikr-test">اختبار التنبيه بعد 10 ثوانٍ</button>
 </div></div>
 <!-- Notifications Modal -->
 <div class="modal-backdrop" id="notif-modal">
@@ -779,7 +779,8 @@
     { id: 6, title: "أذكار المساء", target: 1, count: 0 }
   ];
 
-  let state = JSON.parse(localStorage.getItem('awradi_state_v1')) || {
+  let storedState; try {storedState=JSON.parse(localStorage.getItem('awradi_state_v1'));}catch(e){console.warn('Stored state invalid');}
+  let state = storedState && Array.isArray(storedState.wirds) ? storedState : {
     wirds: defaultWirds,
     lastDate: new Date().toDateString(),
     streak: 0,
@@ -788,6 +789,8 @@
     reminderTime: "08:00"
   };
 
+  const ids=new Set();state.wirds=state.wirds.filter(w=>w&&Number.isSafeInteger(w.id)&&w.id>0&&!ids.has(w.id)&&typeof w.title==='string'&&Number.isInteger(w.target)&&w.target>=1&&w.target<=10000&&(ids.add(w.id),true)).map(w=>({...w,count:Number.isInteger(w.count)?Math.max(0,Math.min(w.count,w.target)):0}));
+  state.streak=Number.isSafeInteger(state.streak)&&state.streak>=0?state.streak:0;
   const palettes = {
     teal: {label:'فيروزي',main:'#0d9488',deep:'#0f766e',light:'#f0fdfa',ink:'#0f766e',border:'#99d6cc',dark:'#153b3a',darkInk:'#99f6e4',darkBorder:'#367e78',accent:'#fbbf24'},
     emerald: {label:'أخضر',main:'#15803d',deep:'#166534',light:'#f0fdf4',ink:'#166534',border:'#86efac',dark:'#173a29',darkInk:'#bbf7d0',darkBorder:'#43895f',accent:'#fbbf24'},
@@ -849,7 +852,7 @@
   }
 
   function saveState() {
-    localStorage.setItem('awradi_state_v1', JSON.stringify(state));
+    try{localStorage.setItem('awradi_state_v1', JSON.stringify(state));}catch(e){console.error('Storage unavailable');showToast('تعذر حفظ البيانات على الجهاز');}
   }
 
   // Audio Click Feedback
@@ -951,6 +954,7 @@
   }
 
   function incrementWird(id) {
+    checkNewDay();
     const w = state.wirds.find(x => x.id === id);
     if (!w) return;
     if (w.count < w.target) {
@@ -964,6 +968,7 @@
   }
 
   function toggleWird(id) {
+    checkNewDay();
     const w = state.wirds.find(x => x.id === id);
     if (!w) return;
     if (w.count >= w.target) {
@@ -1102,9 +1107,12 @@
   function dhikrVisibility(){de('dhikr-custom').hidden=de('dhikr-period').value!=='custom';de('dhikr-quiet-times').style.display=de('dhikr-quiet').checked?'grid':'none';}
   function readDhikr(){return {enabled:de('dhikr-enabled').checked,minutes:Number(de('dhikr-period').value==='custom'?de('dhikr-custom').value:de('dhikr-period').value),selected:[...document.querySelectorAll('[data-dhikr]:checked')].map(x=>Number(x.dataset.dhikr)),order:de('dhikr-order').value,sound:de('dhikr-sound').value,quiet:de('dhikr-quiet').checked,start:de('dhikr-start').value,end:de('dhikr-end').value};}
   function validDhikr(d){return Number.isInteger(d.minutes)&&d.minutes>=1&&d.minutes<=1440&&d.selected.length>0&&(!d.quiet||(d.start&&d.end&&d.start!==d.end));}
-  function openDhikr(){const d=state.dhikr;de('dhikr-enabled').checked=d.enabled;de('dhikr-period').value=[5,10,15,30,60,120,180].includes(d.minutes)?String(d.minutes):'custom';de('dhikr-custom').value=d.minutes;document.querySelectorAll('[data-dhikr]').forEach(x=>x.checked=d.selected.includes(Number(x.dataset.dhikr)));de('dhikr-order').value=d.order;de('dhikr-sound').value=d.sound;de('dhikr-quiet').checked=d.quiet;de('dhikr-start').value=d.start;de('dhikr-end').value=d.end;dhikrVisibility();de('dhikr-status').textContent='';openModal('dhikr-modal');}
+  function openDhikr(){const d=state.dhikr;de('dhikr-enabled').checked=d.enabled;de('dhikr-period').value=[5,10,15,30,60,120,180].includes(d.minutes)?String(d.minutes):'custom';de('dhikr-custom').value=d.minutes;document.querySelectorAll('[data-dhikr]').forEach(x=>x.checked=d.selected.includes(Number(x.dataset.dhikr)));de('dhikr-order').value=d.order;de('dhikr-sound').value=d.sound;de('dhikr-quiet').checked=d.quiet;de('dhikr-start').value=d.start;de('dhikr-end').value=d.end;dhikrVisibility();de('dhikr-status').textContent='';openModal('dhikr-modal');refreshDhikrHealth();}
   de('dhikr-open').onclick=openDhikr;de('dhikr-period').onchange=dhikrVisibility;de('dhikr-quiet').onchange=dhikrVisibility;
   async function submitDhikr(test){const d=readDhikr(), status=de('dhikr-status');if(!validDhikr(d)){status.textContent='اختر ذكراً واحداً على الأقل ومدة صحيحة وساعات هدوء مختلفة.';return;}const b=de(test?'dhikr-test':'dhikr-save');b.disabled=true;try{const p=reminderPlugin();if(!p)throw Error('متاح في تطبيق أندرويد فقط');const r=await (test?p.testDhikr(d):p.configureDhikr(d));if(!r.scheduled){status.textContent='فعّل صلاحيات الإشعارات والمنبهات الدقيقة ثم أعد المحاولة.';return;}if(test){status.textContent='تم جدولة اختبار بعد 10 ثوانٍ؛ الاختبار يتجاوز ساعات الهدوء.';}else{state.dhikr=d;saveState();dhikrSummary();closeModal('dhikr-modal');showToast(d.enabled?'تم تفعيل التذكير بالذكر':'تم حفظ الإعدادات وإيقاف التذكير');}}catch(e){status.textContent='تعذر حفظ التذكير: '+(e.message||'');}finally{b.disabled=false;}}
+  async function refreshDhikrHealth(){try{const r=await reminderPlugin().dhikrStatus();de('dhikr-health').textContent=[r.notifications?'الإشعارات مسموحة':'الإشعارات غير مسموحة',r.exact?'جدولة دقيقة':'جدولة تقريبية؛ فعّل المنبهات الدقيقة',r.batteryRestricted?'قيود البطارية مفعلة':'',r.nextAt?'الموعد القادم: '+new Date(r.nextAt).toLocaleString('ar-EG'):'',r.lastPosted?'آخر إرسال للنظام: '+new Date(r.lastPosted).toLocaleString('ar-EG'):'',r.lastError?'حدث خطأ في آخر محاولة':''].filter(Boolean).join(' • ');}catch(e){de('dhikr-health').textContent='تعذر قراءة حالة التذكيرات';}}
+  de('dhikr-exact').onclick=async()=>{try{await reminderPlugin().requestExact();}catch(e){showToast('راجع إعدادات الهاتف');}};
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDhikrHealth();});
   de('dhikr-save').onclick=()=>submitDhikr(false);de('dhikr-test').onclick=()=>submitDhikr(true);dhikrSummary();
   function refreshDay() {
     if(state.lastDate !== new Date().toDateString()) {
@@ -1126,6 +1134,7 @@
 
   // Simple Confetti Celebration
   function triggerConfetti() {
+    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     const canvas = document.getElementById('confetti-canvas');
     const ctx = canvas.getContext('2d');
     canvas.width = window.innerWidth;

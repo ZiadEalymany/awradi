@@ -12,10 +12,6 @@ import com.getcapacitor.annotation.*;
 public class AwradiReminder extends Plugin {
  private boolean ready(PluginCall c) {
   if(Build.VERSION.SDK_INT>=33 && getPermissionState("notify")!=PermissionState.GRANTED){requestPermissionForAlias("notify",c,"permissionResult");return false;}
-  if(!ReminderReceiver.exact(getContext())){
-   try{getActivity().startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getContext().getPackageName())));}catch(Exception e){}
-   JSObject o=new JSObject();o.put("scheduled",false);c.resolve(o);return false;
-  }
   if(!getContext().getSystemService(NotificationManager.class).areNotificationsEnabled()){JSObject o=new JSObject();o.put("scheduled",false);c.resolve(o);return false;}
   return true;
  }
@@ -37,4 +33,6 @@ public class AwradiReminder extends Plugin {
   if(!ready(c))return;
   try{DhikrReminder.configure(getContext(),c.getData().toString(),true);JSObject o=new JSObject();o.put("scheduled",true);c.resolve(o);}catch(Exception e){c.reject(e.getMessage());}
  }
+ @PluginMethod public void requestExact(PluginCall c){try{if(Build.VERSION.SDK_INT>=31&&!ReminderReceiver.exact(getContext()))getActivity().startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getContext().getPackageName())));c.resolve();}catch(Exception e){c.reject("Cannot open alarm settings");}}
+ @PluginMethod public void dhikrStatus(PluginCall c){Context x=getContext();android.content.SharedPreferences p=DhikrReminder.prefs(x);JSObject o=new JSObject();o.put("exact",ReminderReceiver.exact(x));o.put("notifications",x.getSystemService(NotificationManager.class).areNotificationsEnabled());o.put("nextAt",p.getLong("next",0));o.put("lastPosted",p.getLong("lastPosted",0));o.put("lastError",p.getString("lastError",""));o.put("batteryRestricted",Build.VERSION.SDK_INT>=28&&x.getSystemService(ActivityManager.class).isBackgroundRestricted());c.resolve(o);}
 }

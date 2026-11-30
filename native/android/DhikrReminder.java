@@ -35,18 +35,18 @@ public final class DhikrReminder {
   ReminderReceiver.cancel(c,3);p.edit().putString("config",d.toString()).putInt("index",0).remove("next").apply();
   if(d.optBoolean("enabled"))schedule(c,d,next(d,System.currentTimeMillis()));
  }
- static void schedule(Context c,JSONObject d,long at){if(!ReminderReceiver.exact(c))return;ReminderReceiver.set(c,3,at);prefs(c).edit().putLong("next",at).apply();}
+ static void schedule(Context c,JSONObject d,long at){ReminderReceiver.set(c,3,at);prefs(c).edit().putLong("next",at).commit();}
  static void restore(Context c)throws Exception{
-  SharedPreferences p=prefs(c);JSONObject d=new JSONObject(p.getString("config","{}"));if(!d.optBoolean("enabled")||!ReminderReceiver.exact(c))return;long now=System.currentTimeMillis(),at=p.getLong("next",0);schedule(c,d,at>now&&!quiet(d,at)?at:next(d,now));
+  SharedPreferences p=prefs(c);JSONObject d=new JSONObject(p.getString("config","{}"));if(!d.optBoolean("enabled") )return;long now=System.currentTimeMillis(),at=p.getLong("next",0);schedule(c,d,at>now&&!quiet(d,at)?at:(at>0&&at<=now&&!quiet(d,now)?now+5000:next(d,now)));
  }
  static void deliver(Context c,int id){try{
   SharedPreferences p=prefs(c);JSONObject d=new JSONObject(p.getString(id==4?"test":"config","{}"));long now=System.currentTimeMillis();
-  if(id==3){if(!d.optBoolean("enabled"))return;schedule(c,d,next(d,now));if(quiet(d,now))return;}
+  if(id==3){if(!d.optBoolean("enabled"))return;long expected=p.getLong("next",0); if(expected>now+2000)return; p.edit().putLong("lastReceived",now).apply(); long period=d.getInt("minutes")*60000L; long base=expected>0&&expected<=now?expected:now; long anchor=base+((now-base)/period)*period; schedule(c,d,next(d,anchor));if(quiet(d,now))return;}
   JSONArray a=d.getJSONArray("selected");int index=d.optString("order").equals("ordered")?Math.floorMod(p.getInt("index",0),a.length()):new Random().nextInt(a.length());if(id==3)p.edit().putInt("index",(index+1)%a.length()).apply();
   String word=WORDS[a.getInt(index)],sound=d.getString("sound");
-  NotificationManager nm=c.getSystemService(NotificationManager.class);if(!nm.areNotificationsEnabled())return;
-  if(sound.equals("voice"))notify(c,id,word,"voice");else notify(c,id,word,sound.equals("silent")?"silent":"tone");
- }catch(Exception ignored){}}
+  NotificationManager nm=c.getSystemService(NotificationManager.class);if(!nm.areNotificationsEnabled()){p.edit().putString("lastError","Notifications disabled").apply();return;}
+  if(sound.equals("voice"))notify(c,id,word,"voice");else notify(c,id,word,sound.equals("silent")?"silent":"tone"); if(id==3)p.edit().putLong("lastPosted",now).remove("lastError").apply();
+ }catch(Exception e){android.util.Log.e("Awradi","Dhikr delivery failed",e);prefs(c).edit().putString("lastError","Reminder processing failed").apply();try{restore(c);}catch(Exception retry){android.util.Log.e("Awradi","Recovery failed",retry);}}}
  static boolean canSpeak(Context c,NotificationManager nm){
   AudioManager a=c.getSystemService(AudioManager.class);
   return a.getRingerMode()==AudioManager.RINGER_MODE_NORMAL&&(Build.VERSION.SDK_INT<23||nm.getCurrentInterruptionFilter()==NotificationManager.INTERRUPTION_FILTER_ALL);
@@ -58,8 +58,5 @@ public final class DhikrReminder {
   Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,channel):new Notification.Builder(c);
   b.setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle(id==4?"أورادي - اختبار الذكر":"أورادي - تذكير بالذكر").setContentText(word).setStyle(new Notification.BigTextStyle().bigText(word)).setContentIntent(open).setAutoCancel(true);if(Build.VERSION.SDK_INT<26){if(silent)b.setDefaults(0);else b.setSound(soundUri).setDefaults(Notification.DEFAULT_VIBRATE).setPriority(Notification.PRIORITY_HIGH);}nm.notify(id,b.build());
  }
- static void speak(Context c,int id,String word){
-  Intent i=new Intent(c,DhikrVoiceService.class).putExtra("word",word).putExtra("id",id);
-  try{if(Build.VERSION.SDK_INT>=26)c.startForegroundService(i);else c.startService(i);}catch(Exception e){notify(c,id,word,"tone");}
- }
+
 }
