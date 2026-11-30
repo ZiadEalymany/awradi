@@ -18,8 +18,8 @@ public class ReminderReceiver extends BroadcastReceiver {
  }
  @Override public void onReceive(Context c,Intent i){
   String action=i.getAction();if(action==null)return;
-  if(!action.startsWith("com.awradi.app.REMINDER.")){try{scheduleNext(c);}catch(Exception ignored){}return;}
-  int id=i.getIntExtra("id",0);if(id!=1&&id!=2)return;
+  if(!action.startsWith("com.awradi.app.REMINDER.")){try{scheduleNext(c);}catch(Exception ignored){}try{DhikrReminder.restore(c);}catch(Exception ignored){}return;}
+  int id=i.getIntExtra("id",0);if(id==3||id==4){DhikrReminder.deliver(c,id);return;}if(id!=1&&id!=2)return;
   if(id==1){if(!prefs(c).getBoolean("enabled",false))return;try{scheduleNext(c);}catch(Exception ignored){}}
   NotificationManager nm=c.getSystemService(NotificationManager.class);
   String channel="awradi_daily_v2";

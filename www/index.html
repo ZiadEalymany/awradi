@@ -624,6 +624,17 @@
     .appearance-label { font-weight:700; margin:12px 0 6px; }
     .appearance-hint { font-size:.8rem; color:var(--text-muted); line-height:1.7; }
     .modal-sheet { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+
+.dhikr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.dhikr-choice{display:flex;align-items:center;gap:8px;padding:9px;border:1px solid var(--border);border-radius:12px;background:var(--surface);font-size:.85rem;min-height:48px}
+.dhikr-choice input{accent-color:var(--primary);width:19px;height:19px;flex-shrink:0}
+.dhikr-panel{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:12px;margin-bottom:12px;display:flex;align-items:center;gap:10px;width:100%;color:var(--text);font:inherit;text-align:right;cursor:pointer}
+.dhikr-panel strong{display:block}.dhikr-panel small{color:var(--text-muted);display:block;font-size:.75rem}
+.dhikr-symbol{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:var(--primary-bg);color:var(--primary-ink);flex-shrink:0}
+.dhikr-panel.enabled .dhikr-symbol{animation:gentleGlow 3s ease-in-out infinite}
+@keyframes gentleGlow{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 5px var(--primary-bg)}}
+.dhikr-panel:active,.appearance-option:active{transform:scale(.985)}
+@media(prefers-reduced-motion:reduce){.dhikr-symbol,.modal-sheet,.bead-wheel{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -674,6 +685,7 @@
     </div>
   </div>
 
+  <button class="dhikr-panel" id="dhikr-open"><span class="dhikr-symbol">♧</span><span style="flex:1"><strong>التذكير بالذكر</strong><small id="dhikr-summary">تذكيرات دورية خلال اليوم</small></span><span aria-hidden="true">‹</span></button>
   <!-- Wird List -->
   <div class="wird-list" id="wird-list"></div>
 
@@ -728,6 +740,16 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="dhikr-modal"><div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="dhikr-title">
+<div class="modal-header"><h2 id="dhikr-title">التذكير بالذكر</h2><button class="close-btn" onclick="closeModal('dhikr-modal')">✕</button></div>
+<div class="form-group"><label class="dhikr-choice"><input type="checkbox" id="dhikr-enabled">تفعيل التذكير الدوري</label></div>
+<div class="form-group"><label for="dhikr-period">الفترة بين التذكيرات</label><select class="form-control" id="dhikr-period"><option value="5">5 دقيقة</option><option value="10">10 دقيقة</option><option value="15">15 دقيقة</option><option value="30">30 دقيقة</option><option value="60">60 دقيقة</option><option value="120">120 دقيقة</option><option value="180">180 دقيقة</option><option value="custom">مدة مخصصة</option></select><input class="form-control" id="dhikr-custom" type="number" min="1" max="1440" placeholder="عدد الدقائق (1–1440)" style="margin-top:8px" hidden></div>
+<div class="form-group"><label>الأذكار المختارة</label><div class="dhikr-grid"><label class="dhikr-choice"><input type="checkbox" data-dhikr="0">أستغفر الله العظيم</label><label class="dhikr-choice"><input type="checkbox" data-dhikr="1">اللهم صل وسلم على نبينا محمد</label><label class="dhikr-choice"><input type="checkbox" data-dhikr="2">سبحان الله وبحمده</label><label class="dhikr-choice"><input type="checkbox" data-dhikr="3">الحمد لله</label><label class="dhikr-choice"><input type="checkbox" data-dhikr="4">لا إله إلا الله</label><label class="dhikr-choice"><input type="checkbox" data-dhikr="5">الله أكبر</label><label class="dhikr-choice"><input type="checkbox" data-dhikr="6">لا حول ولا قوة إلا بالله</label></div></div>
+<div class="form-group"><label for="dhikr-order">طريقة الاختيار</label><select class="form-control" id="dhikr-order"><option value="random">عشوائي</option><option value="ordered">بالترتيب</option></select></div>
+<div class="form-group"><label for="dhikr-sound">طريقة التنبيه</label><select class="form-control" id="dhikr-sound"><option value="tone">نغمة وإشعار مكتوب</option><option value="voice">نطق الذكر (صوت الجهاز دون إنترنت)</option><option value="silent">إشعار صامت</option></select><p class="exact-note">النطق يحتاج صوتاً عربياً مثبتاً على الهاتف؛ إذا لم يتوفر يُستخدم صوت التنبيه العادي. الفترات القصيرة قد تتأخر في وضع توفير الطاقة.</p></div>
+<div class="form-group"><label class="dhikr-choice"><input type="checkbox" id="dhikr-quiet">ساعات الهدوء</label><div id="dhikr-quiet-times" class="dhikr-grid" style="margin-top:8px"><div><label>من</label><input class="form-control" type="time" id="dhikr-start"></div><div><label>إلى</label><input class="form-control" type="time" id="dhikr-end"></div></div></div>
+<p id="dhikr-status" class="exact-note" role="status"></p><button class="btn-primary" id="dhikr-save">حفظ الإعدادات</button><button class="btn-secondary" id="dhikr-test">اختبار التنبيه بعد 10 ثوانٍ</button>
+</div></div>
 <!-- Notifications Modal -->
 <div class="modal-backdrop" id="notif-modal">
   <div class="modal-sheet">
@@ -1073,6 +1095,17 @@
   }
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)showExactStatus();});
   async function disableReminder(){try{await reminderPlugin().cancel();closeModal('notif-modal');showToast('تم إيقاف التذكير');}catch(e){showToast('تعذر إيقاف التذكير');}}
+  const dhikrDefaults={enabled:false,minutes:30,selected:[0,1,2,3,4,5,6],order:'random',sound:'tone',quiet:true,start:'23:00',end:'07:00'};
+  state.dhikr={...dhikrDefaults,...(state.dhikr||{})};
+  const de=id=>document.getElementById(id);
+  function dhikrSummary(){de('dhikr-open').classList.toggle('enabled',state.dhikr.enabled);de('dhikr-summary').textContent=state.dhikr.enabled?'مفعّل • كل '+state.dhikr.minutes+' دقيقة':'تذكيرات دورية خلال اليوم';}
+  function dhikrVisibility(){de('dhikr-custom').hidden=de('dhikr-period').value!=='custom';de('dhikr-quiet-times').style.display=de('dhikr-quiet').checked?'grid':'none';}
+  function readDhikr(){return {enabled:de('dhikr-enabled').checked,minutes:Number(de('dhikr-period').value==='custom'?de('dhikr-custom').value:de('dhikr-period').value),selected:[...document.querySelectorAll('[data-dhikr]:checked')].map(x=>Number(x.dataset.dhikr)),order:de('dhikr-order').value,sound:de('dhikr-sound').value,quiet:de('dhikr-quiet').checked,start:de('dhikr-start').value,end:de('dhikr-end').value};}
+  function validDhikr(d){return Number.isInteger(d.minutes)&&d.minutes>=1&&d.minutes<=1440&&d.selected.length>0&&(!d.quiet||(d.start&&d.end&&d.start!==d.end));}
+  function openDhikr(){const d=state.dhikr;de('dhikr-enabled').checked=d.enabled;de('dhikr-period').value=[5,10,15,30,60,120,180].includes(d.minutes)?String(d.minutes):'custom';de('dhikr-custom').value=d.minutes;document.querySelectorAll('[data-dhikr]').forEach(x=>x.checked=d.selected.includes(Number(x.dataset.dhikr)));de('dhikr-order').value=d.order;de('dhikr-sound').value=d.sound;de('dhikr-quiet').checked=d.quiet;de('dhikr-start').value=d.start;de('dhikr-end').value=d.end;dhikrVisibility();de('dhikr-status').textContent='';openModal('dhikr-modal');}
+  de('dhikr-open').onclick=openDhikr;de('dhikr-period').onchange=dhikrVisibility;de('dhikr-quiet').onchange=dhikrVisibility;
+  async function submitDhikr(test){const d=readDhikr(), status=de('dhikr-status');if(!validDhikr(d)){status.textContent='اختر ذكراً واحداً على الأقل ومدة صحيحة وساعات هدوء مختلفة.';return;}const b=de(test?'dhikr-test':'dhikr-save');b.disabled=true;try{const p=reminderPlugin();if(!p)throw Error('متاح في تطبيق أندرويد فقط');const r=await (test?p.testDhikr(d):p.configureDhikr(d));if(!r.scheduled){status.textContent='فعّل صلاحيات الإشعارات والمنبهات الدقيقة ثم أعد المحاولة.';return;}if(test){status.textContent='تم جدولة اختبار بعد 10 ثوانٍ؛ الاختبار يتجاوز ساعات الهدوء.';}else{state.dhikr=d;saveState();dhikrSummary();closeModal('dhikr-modal');showToast(d.enabled?'تم تفعيل التذكير بالذكر':'تم حفظ الإعدادات وإيقاف التذكير');}}catch(e){status.textContent='تعذر حفظ التذكير: '+(e.message||'');}finally{b.disabled=false;}}
+  de('dhikr-save').onclick=()=>submitDhikr(false);de('dhikr-test').onclick=()=>submitDhikr(true);dhikrSummary();
   function refreshDay() {
     if(state.lastDate !== new Date().toDateString()) {
       checkNewDay();

@@ -19,7 +19,7 @@ public class AwradiReminder extends Plugin {
   if(!getContext().getSystemService(NotificationManager.class).areNotificationsEnabled()){JSObject o=new JSObject();o.put("scheduled",false);c.resolve(o);return false;}
   return true;
  }
- @PermissionCallback private void permissionResult(PluginCall c){if(getPermissionState("notify")==PermissionState.GRANTED){if("test".equals(c.getMethodName()))test(c);else schedule(c);}else{JSObject o=new JSObject();o.put("scheduled",false);c.resolve(o);}}
+ @PermissionCallback private void permissionResult(PluginCall c){if(getPermissionState("notify")==PermissionState.GRANTED){if("test".equals(c.getMethodName()))test(c);else if("configureDhikr".equals(c.getMethodName()))configureDhikr(c);else if("testDhikr".equals(c.getMethodName()))testDhikr(c);else schedule(c);}else{JSObject o=new JSObject();o.put("scheduled",false);c.resolve(o);}}
  @PluginMethod public void schedule(PluginCall c){
   Integer h=c.getInt("hour"),m=c.getInt("minute");if(h==null||m==null||h<0||h>23||m<0||m>59){c.reject("Invalid time");return;}
   if(!ready(c))return;
@@ -28,4 +28,13 @@ public class AwradiReminder extends Plugin {
  @PluginMethod public void test(PluginCall c){if(!ready(c))return;try{ReminderReceiver.set(getContext(),2,System.currentTimeMillis()+10000);JSObject o=new JSObject();o.put("scheduled",true);c.resolve(o);}catch(Exception e){c.reject(e.getMessage());}}
  @PluginMethod public void cancel(PluginCall c){Context x=getContext();ReminderReceiver.prefs(x).edit().putBoolean("enabled",false).remove("next").apply();ReminderReceiver.cancel(x,1);c.resolve();}
  @PluginMethod public void status(PluginCall c){Context x=getContext();JSObject o=new JSObject();o.put("exact",ReminderReceiver.exact(x));o.put("notifications",x.getSystemService(NotificationManager.class).areNotificationsEnabled());o.put("enabled",ReminderReceiver.prefs(x).getBoolean("enabled",false));o.put("nextAt",ReminderReceiver.prefs(x).getLong("next",0));c.resolve(o);}
+ @PluginMethod public void configureDhikr(PluginCall c){
+  boolean enabled=Boolean.TRUE.equals(c.getBoolean("enabled"));
+  if(enabled&&!ready(c))return;
+  try{DhikrReminder.configure(getContext(),c.getData().toString(),false);JSObject o=new JSObject();o.put("scheduled",true);c.resolve(o);}catch(Exception e){c.reject(e.getMessage());}
+ }
+ @PluginMethod public void testDhikr(PluginCall c){
+  if(!ready(c))return;
+  try{DhikrReminder.configure(getContext(),c.getData().toString(),true);JSObject o=new JSObject();o.put("scheduled",true);c.resolve(o);}catch(Exception e){c.reject(e.getMessage());}
+ }
 }
