@@ -35,6 +35,8 @@ jobs:
       - run: node scripts/assets.cjs
       - run: npx cap add android
       - run: python3 scripts/native.py
+      - name: Bundle licensed matching dhikr recordings
+        run: python3 scripts/dhikr_audio.py
       - run: npx capacitor-assets generate --android --assetPath assets --iconBackgroundColor '#0d9488' --splashBackgroundColor '#0d9488'
       - run: npx cap sync android
       - name: Build APK
@@ -60,12 +62,12 @@ jobs:
           SDK_BIN="$ANDROID_HOME/build-tools/34.0.0"
           mkdir -p release
           "$SDK_BIN/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/awradi-aligned.apk"
-          "$SDK_BIN/apksigner" sign --ks "$RUNNER_TEMP/awradi.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out release/awradi-1.1.0.apk "$RUNNER_TEMP/awradi-aligned.apk"
-          "$SDK_BIN/apksigner" verify --verbose release/awradi-1.1.0.apk
+          "$SDK_BIN/apksigner" sign --ks "$RUNNER_TEMP/awradi.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out release/awradi-1.1.1.apk "$RUNNER_TEMP/awradi-aligned.apk"
+          "$SDK_BIN/apksigner" verify --verbose release/awradi-1.1.1.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: awradi-release-1.1.0
-          path: release/awradi-1.1.0.apk
+          name: awradi-release-1.1.1
+          path: release/awradi-1.1.1.apk
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
